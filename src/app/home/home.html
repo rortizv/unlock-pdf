@@ -98,7 +98,7 @@
         <div class="ready-meta">
           <mat-chip-set>
             <mat-chip highlighted>
-              <mat-icon matChipAvatar>verified</mat-icon>
+              <mat-icon matChipAvatar class="success-icon">verified</mat-icon>
               unlocked
             </mat-chip>
           </mat-chip-set>
@@ -111,7 +111,7 @@
           </p>
           <p class="hint">Este es el archivo libre: ya no pide contraseña al abrirlo.</p>
           <div class="ready-actions">
-            <button matButton type="button" (click)="reset()">Otro PDF</button>
+            <button matButton="outlined" type="button" (click)="reset()">Otro PDF</button>
             <button matFab extended type="button" (click)="download()">
               <mat-icon>download</mat-icon>
               Descargar

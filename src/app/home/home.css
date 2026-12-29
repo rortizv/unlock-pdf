@@ -126,6 +126,10 @@ mat-toolbar {
   color: var(--mat-sys-on-surface-variant);
 }
 
+.ready-meta .success-icon {
+  color: #2e7d32;
+}
+
 .hint {
   margin: 0;
   color: var(--mat-sys-on-surface-variant);
