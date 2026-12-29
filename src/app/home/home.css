@@ -9,6 +9,22 @@ mat-toolbar {
   position: sticky;
   top: 0;
   z-index: 2;
+  animation: slide-down var(--dur-5) var(--ease-out) both;
+}
+
+.home-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-link:disabled {
+  cursor: default;
 }
 
 .brand {
@@ -34,6 +50,18 @@ mat-toolbar {
   margin: 0 0 1.5rem;
   max-width: 100%;
   color: var(--mat-sys-on-surface-variant);
+  animation: rise var(--dur-5) var(--ease-out) var(--dur-1) both;
+}
+
+/* Las tarjetas comparten celda para cruzarse sin saltos */
+section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+section > * {
+  grid-area: 1 / 1;
+  align-self: start;
 }
 
 .drop,
@@ -42,7 +70,12 @@ mat-toolbar {
   transition:
     border-color 240ms ease,
     background-color 240ms ease,
-    box-shadow 240ms ease;
+    box-shadow 240ms ease,
+    scale var(--dur-3) var(--ease-pop);
+}
+
+mat-progress-bar {
+  animation: fade-in var(--dur-3) ease both;
 }
 
 .drop {
@@ -51,6 +84,7 @@ mat-toolbar {
 }
 
 .drop.hot {
+  scale: 1.02;
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
@@ -63,12 +97,129 @@ mat-toolbar {
   text-align: center;
 }
 
-.drop-icon {
+.file-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  height: 6rem;
+}
+
+.drop-icon,
+.falling-file {
   font-size: 4rem;
   width: 4rem;
   height: 4rem;
-  margin-bottom: 0.4rem;
   color: var(--mat-sys-primary);
+}
+
+.drop-icon {
+  animation: float 3s ease-in-out infinite;
+}
+
+.drop.hot .drop-icon {
+  animation: bounce 700ms ease-in-out infinite;
+}
+
+.falling-file {
+  position: absolute;
+  top: 0;
+  left: 2rem;
+  animation: fall-into-box 900ms cubic-bezier(0.55, 0.06, 0.68, 0.19) 150ms both;
+}
+
+.file-box {
+  position: absolute;
+  bottom: 0;
+  left: 1.25rem;
+  z-index: 1;
+  width: 5.5rem;
+  height: 2.75rem;
+  border: 4px solid var(--mat-sys-primary);
+  border-top: 0;
+  border-radius: 0 0 1rem 1rem;
+  background: var(--mat-sys-primary-container);
+  transform-origin: bottom;
+  animation: catch 500ms var(--ease-out) 900ms both;
+}
+
+.rise {
+  animation: rise var(--dur-3) var(--ease-out) both;
+}
+
+.drop-body button:hover mat-icon {
+  rotate: -12deg;
+}
+
+.home-link:not(:disabled):hover mat-icon {
+  rotate: -14deg;
+}
+
+.other-pdf:hover mat-icon {
+  translate: 0 -3px;
+}
+
+.download:hover mat-icon {
+  translate: 0 3px;
+}
+
+.pop {
+  animation: pop var(--dur-3) var(--ease-pop) both;
+}
+
+/* Contraseña: los elementos entran en cascada */
+.password-body > * {
+  animation: rise var(--dur-5) var(--ease-out) 220ms both;
+}
+
+.password-body > mat-form-field {
+  animation-delay: 300ms;
+}
+
+.password-body mat-chip mat-icon {
+  animation: wiggle 700ms ease-in-out 550ms;
+}
+
+.unlock.working mat-icon {
+  animation: wiggle 500ms ease-in-out infinite;
+}
+
+/* Desbloqueado: cascada, sello y preview */
+.ready-meta > * {
+  animation: rise var(--dur-5) var(--ease-out) 260ms both;
+}
+
+.ready-meta > :nth-child(2) {
+  animation-delay: 340ms;
+}
+
+.ready-meta > :nth-child(3) {
+  animation-delay: 400ms;
+}
+
+.ready-meta > :nth-child(4) {
+  animation-delay: 460ms;
+}
+
+.ready-meta > :nth-child(5) {
+  animation-delay: 540ms;
+}
+
+.ready-meta .success-icon {
+  animation: stamp 600ms var(--ease-pop) 600ms both;
+}
+
+.preview-frame canvas {
+  opacity: 0;
+  scale: 1.06;
+  transition:
+    opacity var(--dur-5) ease,
+    scale var(--dur-5) var(--ease-out);
+}
+
+.preview-frame.loaded canvas {
+  opacity: 1;
+  scale: 1;
 }
 
 .drop-body button {
@@ -126,6 +277,32 @@ mat-toolbar {
   color: var(--mat-sys-on-surface-variant);
 }
 
+/* Misma forma y medidas que el botón extended FAB de "Descargar". */
+.ready-actions .other-pdf {
+  --mat-button-outlined-container-height: var(--mat-fab-extended-container-height, 56px);
+  --mat-button-outlined-container-shape: var(
+    --mat-fab-extended-container-shape,
+    var(--mat-sys-corner-large)
+  );
+  --mat-button-outlined-horizontal-padding: 20px;
+  --mat-button-outlined-icon-offset: 0;
+  --mat-button-outlined-icon-spacing: 12px;
+}
+
+.ready-actions .other-pdf mat-icon {
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+}
+
+/* Sin sombra, para que quede plano como "Otro PDF". */
+.ready-actions .download {
+  --mat-fab-extended-container-elevation-shadow: none;
+  --mat-fab-extended-focus-container-elevation-shadow: none;
+  --mat-fab-extended-hover-container-elevation-shadow: none;
+  --mat-fab-extended-pressed-container-elevation-shadow: none;
+}
+
 .ready-meta .success-icon {
   color: #2e7d32;
 }
@@ -179,6 +356,312 @@ mat-toolbar {
   40%,
   60% {
     transform: translateX(8px);
+  }
+}
+
+/* Loader del desbloqueo: candado que se abre y onda verde */
+.unlock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.5rem;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mat-sys-surface) 80%, transparent);
+  backdrop-filter: blur(10px);
+  animation: fade-in var(--dur-2) ease both;
+}
+
+.unlock-overlay.overlay-leave {
+  pointer-events: none;
+  animation: fade-out var(--dur-2) ease both;
+}
+
+.unlock-overlay.opened.overlay-leave {
+  animation: fade-out var(--dur-5) ease both;
+}
+
+.lock-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 10rem;
+  height: 10rem;
+}
+
+.padlock {
+  position: relative;
+  width: 7rem;
+  overflow: visible;
+  animation: pop var(--dur-3) var(--ease-pop) both;
+}
+
+.shackle {
+  fill: none;
+  stroke: var(--mat-sys-primary);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transform-origin: 46px 38px;
+  transition: stroke var(--dur-3) ease;
+}
+
+.lock-body {
+  fill: var(--mat-sys-primary);
+  transition: fill var(--dur-3) ease;
+}
+
+.keyhole {
+  fill: #fff;
+  transform-origin: 32px 54px;
+  transition: fill var(--dur-3) ease;
+}
+
+.unlock-label {
+  position: relative;
+  margin: 0;
+  font: var(--mat-sys-title-large);
+  text-align: center;
+  padding-inline: 1rem;
+}
+
+.wave,
+.ring,
+.spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.wave {
+  width: 260vmax;
+  height: 260vmax;
+  margin: -130vmax;
+  background: radial-gradient(circle, #66bb6a 0%, #2e7d32 28%, #1b5e20 70%);
+}
+
+.ring {
+  width: 10rem;
+  height: 10rem;
+  margin: -5rem;
+  border: 3px solid #c8e6c9;
+}
+
+.spark {
+  width: 0.6rem;
+  height: 1.4rem;
+  margin: -0.7rem -0.3rem;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+/* Mientras descifra, el candado forcejea */
+.unlock-overlay:not(.opened) .padlock {
+  animation:
+    pop var(--dur-3) var(--ease-pop) both,
+    struggle 700ms ease-in-out var(--dur-3) infinite;
+}
+
+/* Se abre una sola vez */
+.opened .shackle {
+  stroke: #fff;
+  animation: open-shackle 550ms var(--ease-pop) both;
+}
+
+.opened .lock-body {
+  fill: #fff;
+}
+
+.opened .keyhole {
+  fill: #2e7d32;
+  animation: turn-key var(--dur-3) var(--ease-out) both;
+}
+
+.opened .padlock {
+  animation: unlock-jump 600ms var(--ease-out) 150ms both;
+}
+
+.opened .wave {
+  animation: wave 800ms cubic-bezier(0.65, 0, 0.35, 1) 150ms both;
+}
+
+.opened .ring {
+  animation: ring 700ms var(--ease-out) 300ms both;
+}
+
+.opened .ring + .ring {
+  animation-delay: 450ms;
+}
+
+.opened .spark {
+  animation: spark 700ms var(--ease-out) 300ms both;
+}
+
+.opened .unlock-label {
+  color: #fff;
+  animation: rise var(--dur-3) var(--ease-out) 350ms both;
+}
+
+@keyframes struggle {
+  20% {
+    transform: rotate(-7deg);
+  }
+  40% {
+    transform: rotate(6deg);
+  }
+  60% {
+    transform: rotate(-3deg);
+  }
+  80% {
+    transform: none;
+  }
+}
+
+@keyframes open-shackle {
+  40% {
+    transform: translateY(-11px);
+  }
+  100% {
+    transform: translateY(-11px) rotate(32deg);
+  }
+}
+
+@keyframes turn-key {
+  to {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes unlock-jump {
+  35% {
+    transform: scale(1.25);
+  }
+  65% {
+    transform: scale(0.94);
+  }
+}
+
+@keyframes wave {
+  from {
+    opacity: 1;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ring {
+  from {
+    opacity: 1;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes spark {
+  from {
+    opacity: 1;
+    transform: rotate(calc(var(--i) * 25.7deg)) translateY(-3rem) scaleY(0.4);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 25.7deg)) translateY(-11rem) scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .spark {
+    display: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-90deg);
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes bounce {
+  50% {
+    transform: translateY(-10px) scale(1.08);
+  }
+}
+
+@keyframes wiggle {
+  25% {
+    transform: rotate(-16deg);
+  }
+  75% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes fall-into-box {
+  0% {
+    opacity: 0;
+    transform: translateY(-2.5rem) rotate(-18deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(2.75rem) rotate(0) scale(0.62);
+  }
+}
+
+@keyframes catch {
+  35% {
+    transform: scale(1.12, 0.78);
+  }
+  70% {
+    transform: scale(0.95, 1.08);
   }
 }
 

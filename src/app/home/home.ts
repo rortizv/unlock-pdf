@@ -47,6 +47,7 @@ import {
 } from './pdf';
 
 type Stage = 'drop' | 'password' | 'ready';
+type UnlockPhase = 'idle' | 'working' | 'opened';
 type NoticeKind = 'ok' | 'warn' | 'error' | 'info';
 
 interface Notice {
@@ -102,6 +103,10 @@ export class Home {
   protected readonly shakePassword = signal(false);
   protected readonly showPassword = signal(false);
   protected readonly previewReady = signal(false);
+  protected readonly rejected = signal(false);
+  protected readonly downloaded = signal(false);
+  protected readonly unlockPhase = signal<UnlockPhase>('idle');
+  protected readonly sparks = Array.from({ length: 14 }, (_, index) => index);
 
   protected readonly fileName = signal('');
   protected readonly fileSize = signal('');
@@ -133,9 +138,13 @@ export class Home {
 
   private sourceBytes: Uint8Array | null = null;
   private dragDepth = 0;
+  private downloadTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.revokeUnlockedUrl());
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.downloadTimer);
+      this.revokeUnlockedUrl();
+    });
   }
 
   protected openPicker(): void {
@@ -192,6 +201,10 @@ export class Home {
     this.shakePassword.set(false);
     this.showPassword.set(false);
     this.previewReady.set(false);
+    this.rejected.set(false);
+    clearTimeout(this.downloadTimer);
+    this.downloaded.set(false);
+    this.unlockPhase.set('idle');
     this.clearPassword();
     this.fileName.set('');
     this.fileSize.set('');
@@ -218,19 +231,20 @@ export class Home {
       return;
     }
 
-    this.flash({
-      kind: 'info',
-      title: 'Desbloqueando',
-      body: 'Descifrando el PDF en tu navegador…',
-    });
+    this.snackBar.dismiss();
+    this.unlockPhase.set('working');
 
     try {
-      const [unlocked] = await Promise.all([unlockPdf(bytes, secret), wait(900)]);
+      const [unlocked] = await Promise.all([unlockPdf(bytes, secret), wait(700)]);
       const name = this.unlockedFileName(this.fileName());
       this.unlockedName.set(name);
       this.unlockedSize.set(formatBytes(unlocked.byteLength));
       this.replaceUnlockedUrl(unlocked);
+      // Deja ver el candado abriéndose antes de mostrar el resultado.
+      this.unlockPhase.set('opened');
+      await wait(1200);
       this.stage.set('ready');
+      this.unlockPhase.set('idle');
       this.flash({
         kind: 'ok',
         title: 'PDF libre',
@@ -243,6 +257,7 @@ export class Home {
         { injector: this.injector },
       );
     } catch (error) {
+      this.unlockPhase.set('idle');
       if (isWrongPassword(error)) {
         this.nudgePassword();
         this.flash({
@@ -293,10 +308,14 @@ export class Home {
     link.href = url;
     link.download = this.unlockedName() || 'unlocked.pdf';
     link.click();
+    this.downloaded.set(true);
+    clearTimeout(this.downloadTimer);
+    this.downloadTimer = setTimeout(() => this.downloaded.set(false), 1800);
   }
 
   private async takeFile(file: File): Promise<void> {
     this.checking.set(true);
+    this.rejected.set(false);
     this.stage.set('drop');
     this.previewReady.set(false);
     this.clearPassword();
@@ -307,12 +326,11 @@ export class Home {
     });
 
     try {
-      const [buffer] = await Promise.all([file.arrayBuffer(), wait(650)]);
+      const [buffer] = await Promise.all([file.arrayBuffer(), wait(1300)]);
       const bytes = new Uint8Array(buffer);
 
       if (!isPdfBytes(bytes)) {
-        this.checking.set(false);
-        this.flash({
+        this.reject({
           kind: 'error',
           title: 'Eso no es un PDF',
           body: looksLikePdfFile(file)
@@ -324,8 +342,7 @@ export class Home {
 
       const locked = await isEncryptedPdf(bytes);
       if (!locked) {
-        this.checking.set(false);
-        this.flash({
+        this.reject({
           kind: 'warn',
           title: 'Este PDF ya está libre',
           body: 'No tiene contraseña. Solo acepto PDFs bloqueados.',
@@ -350,13 +367,18 @@ export class Home {
         { injector: this.injector },
       );
     } catch (error) {
-      this.checking.set(false);
-      this.flash({
+      this.reject({
         kind: 'error',
         title: 'No pude leer el archivo',
         body: error instanceof Error ? error.message : 'Intenta con otro PDF.',
       });
     }
+  }
+
+  private reject(notice: Notice): void {
+    this.checking.set(false);
+    this.rejected.set(true);
+    this.flash(notice);
   }
 
   private async paintPreview(bytes: Uint8Array): Promise<void> {

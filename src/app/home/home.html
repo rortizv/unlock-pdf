@@ -1,6 +1,9 @@
 <mat-toolbar>
-  <mat-icon aria-hidden="true">lock_open</mat-icon>
-  <span class="brand">Unlock PDF</span>
+  <button class="home-link" type="button" aria-label="Unlock PDF, ir al inicio"
+    [disabled]="checking() || unlockForm().submitting()" (click)="reset()">
+    <mat-icon aria-hidden="true">lock_open</mat-icon>
+    <span class="brand">Unlock PDF</span>
+  </button>
   <span class="spacer"></span>
 </mat-toolbar>
 
@@ -13,6 +16,7 @@
   <section aria-live="polite">
     @if (stage() === 'drop') {
     <mat-card appearance="outlined" class="drop" [class.hot]="dragOver()" [class.busy]="checking()"
+      [class.shake]="rejected()"
       animate.enter="enter-panel" animate.leave="leave-panel" (dragenter)="onDragEnter($event)"
       (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
       @if (checking()) {
@@ -20,13 +24,21 @@
       }
       <input #fileInput class="sr-only" type="file" accept="application/pdf,.pdf" (change)="onFilePicked($event)" />
       <mat-card-content class="drop-body">
-        <mat-icon class="drop-icon" aria-hidden="true">picture_as_pdf</mat-icon>
-        <mat-card-title>
-          {{ checking() ? 'Revisando el PDF…' : 'Arrastra el PDF aquí' }}
-        </mat-card-title>
-        <mat-card-subtitle>
-          {{ checking() ? 'Validando formato y contraseña' : 'o elige el archivo desde el disco' }}
-        </mat-card-subtitle>
+        <div class="file-stage" aria-hidden="true">
+          @if (checking()) {
+          <mat-icon class="falling-file">picture_as_pdf</mat-icon>
+          <span class="file-box"></span>
+          } @else {
+          <mat-icon class="drop-icon">picture_as_pdf</mat-icon>
+          }
+        </div>
+        @if (checking()) {
+        <mat-card-title class="rise">Revisando el PDF…</mat-card-title>
+        <mat-card-subtitle class="rise">Validando formato y contraseña</mat-card-subtitle>
+        } @else {
+        <mat-card-title class="rise">Arrastra el PDF aquí</mat-card-title>
+        <mat-card-subtitle class="rise">o elige el archivo desde el disco</mat-card-subtitle>
+        }
         <button matButton="filled" type="button" [disabled]="checking()" (click)="openPicker()">
           <mat-icon>folder_open</mat-icon>
           {{ checking() ? 'Un segundo' : 'Seleccionar PDF' }}
@@ -38,9 +50,6 @@
     @if (stage() === 'password') {
     <mat-card appearance="outlined" class="panel" [class.shake]="shakePassword()" animate.enter="enter-panel"
       animate.leave="leave-panel">
-      @if (unlockForm().submitting()) {
-      <mat-progress-bar mode="indeterminate" />
-      }
       <form [formRoot]="unlockForm">
         <mat-card-content class="password-body">
           <mat-chip-set>
@@ -58,7 +67,11 @@
             <button matIconButton matSuffix type="button"
               [matTooltip]="showPassword() ? 'Ocultar contraseña' : 'Ver contraseña'"
               (click)="togglePasswordVisibility()">
-              <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+              @if (showPassword()) {
+              <mat-icon class="pop">visibility_off</mat-icon>
+              } @else {
+              <mat-icon class="pop">visibility</mat-icon>
+              }
             </button>
             @for (error of unlockForm.password().errors(); track error.kind) {
             <mat-error>{{ error.message }}</mat-error>
@@ -73,7 +86,8 @@
           <button matButton type="button" [disabled]="unlockForm().submitting()" (click)="reset()">
             Otro archivo
           </button>
-          <button matButton="filled" type="submit" [disabled]="unlockForm().submitting()">
+          <button matButton="filled" class="unlock" [class.working]="unlockForm().submitting()" type="submit"
+            [disabled]="unlockForm().submitting()">
             <mat-icon>lock_open</mat-icon>
             {{ unlockForm().submitting() ? 'Abriendo el candado…' : 'Quitar contraseña' }}
           </button>
@@ -85,10 +99,10 @@
     @if (stage() === 'ready') {
     <mat-card appearance="outlined" class="panel" animate.enter="enter-preview" animate.leave="leave-panel">
       <mat-card-content class="ready-body">
-        <div class="preview-frame">
+        <div class="preview-frame" [class.loaded]="previewReady()">
           <canvas #previewCanvas></canvas>
           @if (!previewReady()) {
-          <div class="preview-wait">
+          <div class="preview-wait" animate.leave="fade-out">
             <mat-progress-spinner diameter="40" mode="indeterminate" />
             <span>Preparando preview…</span>
           </div>
@@ -111,9 +125,16 @@
           </p>
           <p class="hint">Este es el archivo libre: ya no pide contraseña al abrirlo.</p>
           <div class="ready-actions">
-            <button matButton="outlined" type="button" (click)="reset()">Otro PDF</button>
-            <button matFab extended type="button" (click)="download()">
+            <button matButton="outlined" class="other-pdf" type="button" (click)="reset()">
+              <mat-icon>upload_file</mat-icon>
+              Otro PDF
+            </button>
+            <button matFab extended class="download" type="button" (click)="download()">
+              @if (downloaded()) {
+              <mat-icon class="pop">check</mat-icon>
+              } @else {
               <mat-icon>download</mat-icon>
+              }
               Descargar
             </button>
           </div>
@@ -123,3 +144,27 @@
     }
   </section>
 </main>
+
+@if (unlockPhase() !== 'idle') {
+<div class="unlock-overlay" [class.opened]="unlockPhase() === 'opened'" animate.leave="overlay-leave" role="status">
+  <div class="lock-stage" aria-hidden="true">
+    <span class="wave"></span>
+    <span class="ring"></span>
+    <span class="ring"></span>
+    @for (spark of sparks; track spark) {
+    <span class="spark" [style.--i]="spark"></span>
+    }
+    <svg class="padlock" viewBox="0 0 64 80">
+      <path class="shackle" d="M18 42V24a14 14 0 0 1 28 0v18" />
+      <rect class="lock-body" x="8" y="34" width="48" height="40" rx="10" />
+      <g class="keyhole">
+        <circle cx="32" cy="50" r="5.5" />
+        <rect x="29.25" y="52" width="5.5" height="12" rx="2.75" />
+      </g>
+    </svg>
+  </div>
+  <p class="unlock-label">
+    {{ unlockPhase() === 'opened' ? '¡Desbloqueado!' : 'Descifrando el PDF en tu navegador…' }}
+  </p>
+</div>
+}
