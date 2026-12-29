@@ -8,6 +8,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import {
+  disabled,
+  form,
+  FormField,
+  FormRoot,
+  required,
+  TreeValidationResult,
+} from '@angular/forms/signals';
 import { MatButton, MatFabButton, MatIconButton } from '@angular/material/button';
 import {
   MatCard,
@@ -17,6 +25,7 @@ import {
   MatCardTitle,
 } from '@angular/material/card';
 import { MatChip, MatChipAvatar, MatChipSet } from '@angular/material/chips';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatDivider } from '@angular/material/divider';
 import { MatError, MatFormField, MatHint, MatLabel, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
@@ -48,6 +57,8 @@ interface Notice {
 
 @Component({
   imports: [
+    FormField,
+    FormRoot,
     MatButton,
     MatCard,
     MatCardActions,
@@ -88,19 +99,37 @@ export class Home {
   protected readonly stage = signal<Stage>('drop');
   protected readonly dragOver = signal(false);
   protected readonly checking = signal(false);
-  protected readonly unlocking = signal(false);
   protected readonly shakePassword = signal(false);
   protected readonly showPassword = signal(false);
   protected readonly previewReady = signal(false);
-  protected readonly passwordError = signal('');
 
   protected readonly fileName = signal('');
   protected readonly fileSize = signal('');
-  protected readonly password = signal('');
   protected readonly pageCount = signal(0);
   protected readonly unlockedName = signal('');
   protected readonly unlockedSize = signal('');
   protected readonly unlockedUrl = signal<string | null>(null);
+
+  private readonly submitAttempted = signal(false);
+  private readonly credentials = signal({ password: '' });
+  protected readonly unlockForm = form(
+    this.credentials,
+    (path) => {
+      required(path.password, { message: 'Escribe la contraseña para poder quitar el bloqueo.' });
+      disabled(path.password, { when: ({ state }) => state.submitting() });
+    },
+    {
+      submission: {
+        action: () => this.unlock(),
+        onInvalid: () => this.onMissingPassword(),
+      },
+    },
+  );
+
+  // Sin esto Material marca el campo en rojo con solo perder el foco estando vacío.
+  protected readonly errorAfterSubmit: ErrorStateMatcher = {
+    isErrorState: () => this.submitAttempted() && this.unlockForm.password().invalid(),
+  };
 
   private sourceBytes: Uint8Array | null = null;
   private dragDepth = 0;
@@ -153,12 +182,6 @@ export class Home {
     }
   }
 
-  protected onPasswordInput(event: Event): void {
-    this.password.set((event.target as HTMLInputElement).value);
-    this.shakePassword.set(false);
-    this.passwordError.set('');
-  }
-
   protected togglePasswordVisibility(): void {
     this.showPassword.update((visible) => !visible);
   }
@@ -166,12 +189,10 @@ export class Home {
   protected reset(message?: Notice): void {
     this.stage.set('drop');
     this.checking.set(false);
-    this.unlocking.set(false);
     this.shakePassword.set(false);
     this.showPassword.set(false);
     this.previewReady.set(false);
-    this.passwordError.set('');
-    this.password.set('');
+    this.clearPassword();
     this.fileName.set('');
     this.fileSize.set('');
     this.pageCount.set(0);
@@ -184,9 +205,10 @@ export class Home {
     }
   }
 
-  protected async unlock(): Promise<void> {
+  private async unlock(): Promise<TreeValidationResult> {
+    this.submitAttempted.set(true);
     const bytes = this.sourceBytes;
-    const secret = this.password().trim();
+    const secret = this.credentials().password;
     if (!bytes) {
       this.reset({
         kind: 'error',
@@ -195,19 +217,7 @@ export class Home {
       });
       return;
     }
-    if (!secret) {
-      this.passwordError.set('Escribe la contraseña para poder quitar el bloqueo.');
-      this.nudgePassword();
-      this.flash({
-        kind: 'warn',
-        title: 'Falta la contraseña',
-        body: 'Escríbela para poder quitar el bloqueo.',
-      });
-      this.passwordField()?.nativeElement.focus();
-      return;
-    }
 
-    this.unlocking.set(true);
     this.flash({
       kind: 'info',
       title: 'Desbloqueando',
@@ -221,7 +231,6 @@ export class Home {
       this.unlockedSize.set(formatBytes(unlocked.byteLength));
       this.replaceUnlockedUrl(unlocked);
       this.stage.set('ready');
-      this.unlocking.set(false);
       this.flash({
         kind: 'ok',
         title: 'PDF libre',
@@ -234,17 +243,26 @@ export class Home {
         { injector: this.injector },
       );
     } catch (error) {
-      this.unlocking.set(false);
       if (isWrongPassword(error)) {
-        this.passwordError.set('Esa clave no abre este PDF. Prueba otra.');
         this.nudgePassword();
         this.flash({
           kind: 'error',
           title: 'Contraseña incorrecta',
           body: 'Esa clave no abre este PDF. Prueba otra.',
         });
-        this.passwordField()?.nativeElement.select();
-        return;
+        // El input sigue deshabilitado hasta que termina el envío.
+        afterNextRender(
+          () => {
+            this.passwordField()?.nativeElement.focus();
+            this.passwordField()?.nativeElement.select();
+          },
+          { injector: this.injector },
+        );
+        return {
+          kind: 'wrongPassword',
+          message: 'Esa clave no abre este PDF. Prueba otra.',
+          fieldTree: this.unlockForm.password,
+        };
       }
       this.flash({
         kind: 'error',
@@ -252,6 +270,18 @@ export class Home {
         body: error instanceof Error ? error.message : 'El PDF usa un cifrado que no pude leer.',
       });
     }
+    return;
+  }
+
+  private onMissingPassword(): void {
+    this.submitAttempted.set(true);
+    this.nudgePassword();
+    this.flash({
+      kind: 'warn',
+      title: 'Falta la contraseña',
+      body: 'Escríbela para poder quitar el bloqueo.',
+    });
+    this.passwordField()?.nativeElement.focus();
   }
 
   protected download(): void {
@@ -269,8 +299,7 @@ export class Home {
     this.checking.set(true);
     this.stage.set('drop');
     this.previewReady.set(false);
-    this.password.set('');
-    this.passwordError.set('');
+    this.clearPassword();
     this.flash({
       kind: 'info',
       title: 'Revisando archivo',
@@ -361,6 +390,11 @@ export class Home {
       verticalPosition: 'bottom',
       politeness: notice.kind === 'error' ? 'assertive' : 'polite',
     });
+  }
+
+  private clearPassword(): void {
+    this.submitAttempted.set(false);
+    this.unlockForm().reset({ password: '' });
   }
 
   private nudgePassword(): void {

@@ -38,10 +38,10 @@
     @if (stage() === 'password') {
     <mat-card appearance="outlined" class="panel" [class.shake]="shakePassword()" animate.enter="enter-panel"
       animate.leave="leave-panel">
-      @if (unlocking()) {
+      @if (unlockForm().submitting()) {
       <mat-progress-bar mode="indeterminate" />
       }
-      <form (submit)="$event.preventDefault(); unlock()">
+      <form [formRoot]="unlockForm">
         <mat-card-content class="password-body">
           <mat-chip-set>
             <mat-chip>
@@ -50,33 +50,32 @@
             </mat-chip>
           </mat-chip-set>
 
-          <mat-form-field appearance="outline" class="full">
+          <mat-form-field appearance="outline" class="full" [hideRequiredMarker]="true">
             <mat-label>Contraseña</mat-label>
-            <input #passwordField matInput [type]="showPassword() ? 'text' : 'password'" [value]="password()"
-              autocomplete="off" spellcheck="false" placeholder="La que pide al abrir el PDF" [disabled]="unlocking()"
-              (input)="onPasswordInput($event)" />
+            <input #passwordField matInput [type]="showPassword() ? 'text' : 'password'"
+              [formField]="unlockForm.password" [errorStateMatcher]="errorAfterSubmit" autocomplete="off" spellcheck="false"
+              placeholder="La que pide al abrir el PDF" (input)="shakePassword.set(false)" />
             <button matIconButton matSuffix type="button"
               [matTooltip]="showPassword() ? 'Ocultar contraseña' : 'Ver contraseña'"
               (click)="togglePasswordVisibility()">
               <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
             </button>
-            @if (passwordError()) {
-            <mat-error>{{ passwordError() }}</mat-error>
-            } @else {
-            <mat-hint>Se usa solo para descifrar el archivo en tu navegador.</mat-hint>
+            @for (error of unlockForm.password().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
             }
+            <mat-hint>Se usa solo para descifrar el archivo en tu navegador.</mat-hint>
           </mat-form-field>
         </mat-card-content>
 
         <mat-divider />
 
         <mat-card-actions align="end">
-          <button matButton type="button" [disabled]="unlocking()" (click)="reset()">
+          <button matButton type="button" [disabled]="unlockForm().submitting()" (click)="reset()">
             Otro archivo
           </button>
-          <button matButton="filled" type="submit" [disabled]="unlocking()">
+          <button matButton="filled" type="submit" [disabled]="unlockForm().submitting()">
             <mat-icon>lock_open</mat-icon>
-            {{ unlocking() ? 'Abriendo el candado…' : 'Quitar contraseña' }}
+            {{ unlockForm().submitting() ? 'Abriendo el candado…' : 'Quitar contraseña' }}
           </button>
         </mat-card-actions>
       </form>
